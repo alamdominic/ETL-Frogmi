@@ -1,0 +1,42 @@
+# Secrets
+.env
+*.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# Output files
+*.xlsx
+*.csv
+*.json
+*.log
+
+# Runtime
+logs/
+data/
+raw_data/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# CARPETAS EXCLUIDAS
+endpoints/
+app/docs/**
+raw_data/**/*.json
+commits.md
