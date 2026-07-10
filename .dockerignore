@@ -1,0 +1,38 @@
+# Version control
+.git
+.gitignore
+
+# Secrets — NEVER in image
+.env
+*.env
+.env.*
+
+# Python artifacts
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+
+# Dev environment
+venv/
+.venv/
+
+# ETL runtime output (not needed in image)
+raw_data/
+logs/
+
+# Exploration / local data
+endpoints/
+sql/
+
+# Documentation
+*.md
+*.txt
+!requirements-prod.txt
+
+# IDE / tooling
+.claude/
+.vscode/
+commits.md

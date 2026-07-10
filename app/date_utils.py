@@ -1,7 +1,39 @@
 """Date parsing and period validation utilities for ETL CLI input."""
 
 import sys
-from datetime import date, datetime
+import time
+from datetime import date, datetime, timedelta
+
+
+def today() -> str:
+    """Return today's date as a ``DD/MM/YYYY`` string for use as ETL run argument.
+
+    Uses the ``time`` module so the value always reflects the wall-clock date
+    at the moment the container/process starts.  Intended as the default
+    ``date_from`` when the orchestrator is launched without explicit CLI args
+    (e.g. by Lambda or a scheduled Docker container).
+
+    Returns:
+        Today's date formatted as ``'DD/MM/YYYY'`` (e.g. ``'22/06/2026'``).
+
+    Example:
+        >>> today()
+        '22/06/2026'
+    """
+    return time.strftime("%d/%m/%Y")
+
+
+def yesterday() -> str:
+    """Return yesterday's date as a ``DD/MM/YYYY`` string.
+
+    Used as the default ``date_from`` for daily scheduled runs, so each run
+    covers the previous full day (``events``/``results`` period filters need a
+    non-zero window — ``date_from == date_to`` would query a zero-second range).
+
+    Returns:
+        Yesterday's date formatted as ``'DD/MM/YYYY'``.
+    """
+    return (date.today() - timedelta(days=1)).strftime("%d/%m/%Y")
 
 
 def parse_date(value: str) -> datetime:

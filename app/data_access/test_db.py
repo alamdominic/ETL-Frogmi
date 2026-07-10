@@ -8,11 +8,26 @@ Usage:
 """
 
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import Engine
 
 from app.data_access.postgres_config import PostgreSQLConfig
 
 
-def build_engine():
+def build_engine() -> Engine:
+    """Create a standalone SQLAlchemy Engine for diagnostic use.
+
+    Duplicates ``data_access.engine.build_engine()`` intentionally — this
+    script is meant to be run independently of the main ETL package to
+    smoke-test connectivity before running the pipeline.
+
+    Returns:
+        SQLAlchemy Engine connected to the PostgreSQL database configured
+        via ``POSTGRES_*`` environment variables, with a 10-second connect
+        timeout.
+
+    Raises:
+        EnvironmentError: If a required ``POSTGRES_*`` variable is missing.
+    """
     cfg = PostgreSQLConfig()
     url = (
         f"postgresql+psycopg2://{cfg.get_user()}:{cfg.get_password()}"
@@ -21,7 +36,18 @@ def build_engine():
     return create_engine(url, connect_args={"connect_timeout": 10})
 
 
-def test_connection(engine):
+def test_connection(engine: Engine) -> None:
+    """Run ``SELECT 1`` to confirm the engine can open a connection.
+
+    Prints progress to stdout and raises via ``assert`` if the round-trip
+    value does not match expectations.
+
+    Args:
+        engine: Active SQLAlchemy Engine to test.
+
+    Raises:
+        AssertionError: If the query does not return ``1``.
+    """
     print("\n[1] Basic connectivity")
     with engine.connect() as conn:
         result = conn.execute(text("SELECT 1 AS ok"))
@@ -30,7 +56,12 @@ def test_connection(engine):
     print("    OK")
 
 
-def test_server_info(engine):
+def test_server_info(engine: Engine) -> None:
+    """Print the PostgreSQL server version string.
+
+    Args:
+        engine: Active SQLAlchemy Engine to query.
+    """
     print("\n[2] Server version")
     with engine.connect() as conn:
         result = conn.execute(text("SELECT version()"))
@@ -38,7 +69,12 @@ def test_server_info(engine):
     print(f"    {version}")
 
 
-def test_current_db(engine):
+def test_current_db(engine: Engine) -> None:
+    """Print the database name and user the engine is currently connected as.
+
+    Args:
+        engine: Active SQLAlchemy Engine to query.
+    """
     print("\n[3] Current database / user")
     with engine.connect() as conn:
         result = conn.execute(text("SELECT current_database(), current_user"))
@@ -47,7 +83,15 @@ def test_current_db(engine):
     print(f"    user     : {user}")
 
 
-def test_list_schemas(engine):
+def test_list_schemas(engine: Engine) -> None:
+    """List all non-system schemas visible to the current database user.
+
+    Excludes ``pg_catalog`` and ``information_schema``. Useful to confirm
+    the ``frogmi`` schema exists and is reachable with current privileges.
+
+    Args:
+        engine: Active SQLAlchemy Engine to query.
+    """
     print("\n[4] Schemas visible to current user")
     query = """
         SELECT schema_name
@@ -61,7 +105,14 @@ def test_list_schemas(engine):
         print(f"    - {row[0]}")
 
 
-def test_list_tables(engine, schema: str = "public"):
+def test_list_tables(engine: Engine, schema: str = "public") -> None:
+    """List base tables in the given schema.
+
+    Args:
+        engine: Active SQLAlchemy Engine to query.
+        schema: Schema name to inspect. Defaults to ``"public"`` — pass
+                ``"frogmi"`` to verify the ETL target schema.
+    """
     print(f"\n[5] Tables in schema '{schema}'")
     query = """
         SELECT table_name
@@ -79,7 +130,14 @@ def test_list_tables(engine, schema: str = "public"):
         print(f"    (no tables found in schema '{schema}')")
 
 
-def main():
+def main() -> None:
+    """Run all diagnostic tests against the configured PostgreSQL database.
+
+    Prints connection settings, executes each test function in sequence,
+    tolerates individual test failures (prints the error and continues),
+    and reports a final pass/fail summary. Always disposes the engine
+    before exiting.
+    """
     print("=" * 50)
     print("PostgreSQL connection test")
     print("=" * 50)

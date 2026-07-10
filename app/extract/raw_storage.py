@@ -12,9 +12,9 @@ import logging
 from datetime import date
 from pathlib import Path
 
-logger = logging.getLogger(__name__)
+from paths import get_raw_dir
 
-_RAW_DIR = Path(__file__).resolve().parent.parent.parent / "raw_data"
+logger = logging.getLogger(__name__)
 
 
 def save(endpoint: str, pages: list[dict], execution_id: str) -> Path:
@@ -54,7 +54,7 @@ def save(endpoint: str, pages: list[dict], execution_id: str) -> Path:
         >>> print(path)  # raw_data/stores/2026-06-22/a1b2c3d4-....json
     """
     today = date.today().isoformat()
-    out_dir = _RAW_DIR / endpoint / today
+    out_dir = get_raw_dir() / endpoint / today
     out_dir.mkdir(parents=True, exist_ok=True)
 
     out_path = out_dir / f"{execution_id}.json"

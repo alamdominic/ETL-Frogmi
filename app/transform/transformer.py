@@ -11,13 +11,12 @@ Normalizations applied to all string fields:
 
 import json
 import logging
-from pathlib import Path
 
 import pandas as pd
 
-logger = logging.getLogger(__name__)
+from paths import get_raw_dir
 
-_RAW_DIR = Path(__file__).resolve().parent.parent.parent / "raw_data"
+logger = logging.getLogger(__name__)
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -46,7 +45,7 @@ def _load_pages(endpoint: str, execution_id: str, extraction_date: str) -> list[
         FileNotFoundError: If no raw file exists for the given combination of
                            endpoint, extraction_date, and execution_id.
     """
-    path = _RAW_DIR / endpoint / extraction_date / f"{execution_id}.json"
+    path = get_raw_dir() / endpoint / extraction_date / f"{execution_id}.json"
     with open(path, encoding="utf-8") as f:
         return json.load(f)
 
@@ -447,8 +446,9 @@ def transform_events(execution_id: str, extraction_date: str) -> pd.DataFrame:
             })
 
     df = pd.DataFrame(rows)
-    for col in ("started_at", "finished_at", "uploaded_at", "frogmi_created_at"):
-        df[col] = pd.to_datetime(df[col], utc=True, errors="coerce")
+    if not df.empty:
+        for col in ("started_at", "finished_at", "uploaded_at", "frogmi_created_at"):
+            df[col] = pd.to_datetime(df[col], utc=True, errors="coerce")
 
     logger.info("transform_events | rows=%d", len(df))
     return df

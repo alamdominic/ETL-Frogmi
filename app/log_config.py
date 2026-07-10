@@ -1,69 +1,68 @@
 """Configuración centralizada de logging para ETL Frogmi.
 
-Escribe a stdout Y a logs/etl_frogmi.log (rotación diaria, últimos 30 días).
+- AWS Lambda : stdout únicamente → CloudWatch Logs.
+- Local      : stdout + archivo rotativo en logs/etl_frogmi.log.
+
+Detección de entorno: presencia de AWS_LAMBDA_FUNCTION_NAME.
 """
 
 import logging
+import os
 import sys
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
 
-_LOG_DIR = Path(__file__).resolve().parent.parent / "logs"
-_LOG_FILE = _LOG_DIR / "etl_frogmi.log"
 _FMT = "%(asctime)s  %(levelname)-8s  %(name)s — %(message)s"
-
 _configured = False
 
 
+def _is_lambda() -> bool:
+    return os.environ.get("AWS_LAMBDA_FUNCTION_NAME") is not None
+
+
+def _local_log_dir() -> Path:
+    """Directorio de logs para ejecución local (relativo al repo)."""
+    return Path(__file__).resolve().parent.parent / "logs"
+
+
 def setup_logging(level: int = logging.INFO) -> None:
-    """Configure the root logger to write to both the console and a rotating log file.
+    """Configure root logger según entorno de ejecución.
 
-    Sets up two handlers on the root logger:
-    - **Console (stdout)**: All log messages at or above ``level`` are printed
-      to standard output.  Useful for monitoring a run in the terminal.
-    - **File (rotating)**: Messages are appended to ``logs/etl_frogmi.log``.
-      The file rotates at midnight every day, and the last 30 rotated files are
-      kept before older ones are deleted.
+    Lambda  → StreamHandler(stdout) únicamente. CloudWatch captura stdout
+              automáticamente; no se escribe nada en disco.
+    Local   → StreamHandler(stdout) + TimedRotatingFileHandler en logs/.
 
-    This function is idempotent: calling it more than once (e.g. from two
-    modules that both call it at import time) has no effect after the first call,
-    preventing duplicate log entries.
-
-    The ``logs/`` directory is created automatically if it does not exist.
-
-    Log format::
-
-        2026-06-22 12:34:56,789  INFO      app.orchestrator — ETL start | execution_id=...
+    Idempotente: llamadas posteriores no tienen efecto.
 
     Args:
-        level: Minimum logging level to capture.  Defaults to ``logging.INFO``.
-               Pass ``logging.DEBUG`` to see detailed per-page fetch logs.
+        level: Nivel mínimo de logging. Default: logging.INFO.
     """
     global _configured
     if _configured:
         return
-
-    _LOG_DIR.mkdir(exist_ok=True)
 
     root = logging.getLogger()
     root.setLevel(level)
 
     formatter = logging.Formatter(_FMT)
 
-    # — consola ──────────────────────────────────────────────────────────
+    # — stdout (siempre activo) ──────────────────────────────────────────────
     stream_handler = logging.StreamHandler(sys.stdout)
     stream_handler.setFormatter(formatter)
     root.addHandler(stream_handler)
 
-    # — archivo (rotación diaria, 30 días) ───────────────────────────────
-    file_handler = TimedRotatingFileHandler(
-        _LOG_FILE,
-        when="midnight",
-        interval=1,
-        backupCount=30,
-        encoding="utf-8",
-    )
-    file_handler.setFormatter(formatter)
-    root.addHandler(file_handler)
+    # — archivo rotativo (solo local) ────────────────────────────────────────
+    if not _is_lambda():
+        log_dir = _local_log_dir()
+        log_dir.mkdir(exist_ok=True)
+        file_handler = TimedRotatingFileHandler(
+            log_dir / "etl_frogmi.log",
+            when="midnight",
+            interval=1,
+            backupCount=30,
+            encoding="utf-8",
+        )
+        file_handler.setFormatter(formatter)
+        root.addHandler(file_handler)
 
     _configured = True
